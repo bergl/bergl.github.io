@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rokytno 1842 map</title>
+<meta name="claude:search" content="Interactive full-screen map of Rokytno (Sahlenbach) near Rokytnice nad Jizerou in the Krkonoše mountains. Hand-coloured 1842 cadastral sheets lie over a modern OpenStreetMap base, with an opacity slider, layer switches, place search, compass, pinch zoom and a location button. Old map overlay, historic map viewer, like Google Maps with an antique layer.">
+<link rel="stylesheet" href="lib/ol.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Libre+Franklin:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d211f);--ink:light-dark(#17201c,#eef2ee);--dim:light-dark(#55615b,#a9b5ae);--line:light-dark(#d9dfdb,#3a423e);--red:light-dark(#c02942,#ff7c8d);--soft:light-dark(#eef3ef,#2b322e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:#eef0e6;color:var(--ink);font:16px/1.4 "Libre Franklin",system-ui,sans-serif}
+#map{position:absolute;inset:0;touch-action:none}
+#map:focus-visible{outline:3px solid var(--red);outline-offset:-3px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.card{position:absolute;background:var(--bg);border-radius:12px;box-shadow:0 1px 3px #0005,0 4px 16px #0003;z-index:5}
+#find{z-index:7;top:12px;left:12px;width:min(360px,calc(100% - 24px))}
+#find form{display:flex;align-items:center;margin:0}
+#q{flex:1;height:48px;border:0;background:none;padding:0 4px 0 16px;font-size:16px;border-radius:12px}
+#find button{width:44px;height:44px;border:0;background:none;display:grid;place-items:center}
+#hits{list-style:none;margin:0;padding:0 0 8px;max-height:46vh;overflow:auto}
+#hits:empty{display:none}
+#hits button{width:100%;height:auto;min-height:44px;padding:6px 16px;display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left}
+#hits button:hover,#hits button:focus-visible{background:var(--soft);outline-offset:-3px}
+#hits span{color:var(--dim);font-size:14px;flex:none}
+#hits li.none{padding:10px 16px;color:var(--dim)}
+#lay{left:12px;bottom:30px;width:min(320px,calc(100% - 88px));padding:12px 16px}
+#lay h1{font:400 21px/1.05 "Abril Fatface",Georgia,serif;margin:0;white-space:nowrap}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#more{border:1px solid var(--line);background:none;border-radius:8px;min-height:44px;padding:0 12px;display:flex;gap:8px;align-items:center;font-weight:600;font-size:15px}
+.op{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:14px;color:var(--dim)}
+input[type=range]{accent-color:var(--red);width:100%;height:44px;margin:0}
+#opts{border-top:1px solid var(--line);padding-top:8px;max-height:calc(100vh - 260px);overflow:auto}
+#opts[hidden]{display:none}
+fieldset{border:0;margin:0 0 6px;padding:0}legend{font-weight:600;padding:4px 0}
+label.o{display:flex;gap:12px;align-items:center;min-height:40px}
+label.o[hidden]{display:none}label.o input{width:20px;height:20px;accent-color:var(--red);flex:none;margin:0}
+#opts p{font-size:13px;color:var(--dim);margin:6px 0 2px}
+#ctl{position:absolute;right:12px;bottom:30px;display:grid;gap:10px;z-index:5}
+#ctl button,#zoom{background:var(--bg);border:0;border-radius:12px;box-shadow:0 1px 3px #0005,0 4px 16px #0003}
+#ctl button{width:48px;height:48px;display:grid;place-items:center;padding:0;touch-action:manipulation}
+#ctl button:hover{background:var(--soft)}
+#zoom button{box-shadow:none;background:none}#zoom button+button{border-top:1px solid var(--line);border-radius:0 0 12px 12px}
+#ctl #compass{width:64px;height:64px;border-radius:50%;margin-left:-16px;touch-action:none;cursor:grab}
+#compass svg{will-change:transform}
+#loc.on{color:#1a73e8}#loc.wait svg{animation:p 1s infinite alternate}@keyframes p{to{opacity:.25}}
+#msg{left:50%;top:72px;transform:translateX(-50%);padding:12px 16px;width:max-content;max-width:min(420px,calc(100% - 24px));font-size:15px;z-index:9}
+#msg[hidden]{display:none}
+#load{position:absolute;left:0;top:0;height:4px;width:0;background:var(--red);z-index:20;transition:width .2s}
+#attr{position:absolute;right:0;bottom:0;background:#fffc;color:#222;font-size:13px;line-height:1.3;padding:2px 8px;z-index:4;max-width:100%}
+#attr a{color:#1b4f9c}
+.ol-scale-line{left:auto;right:76px;bottom:32px;background:#fffc;border-radius:4px}
+.ol-scale-line-inner{color:#222;border-color:#222;font-size:13px}
+svg{display:block}
+@media(max-width:600px){#lay{bottom:44px;padding:10px 14px}#ctl{bottom:44px}.ol-scale-line{display:none}#lay h1{font-size:19px}}
+@media(max-height:560px){#ctl{gap:6px}#ctl #compass{width:48px;height:48px;margin-left:0}#compass svg{width:44px;height:44px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="load" role="progressbar" aria-label="Loading map"></div>
+<div id="map" tabindex="0" aria-label="Map. Arrow keys move, plus and minus zoom."></div>
+
+<div class="card" id="find"><form role="search">
+<input id="q" type="search" autocomplete="off" placeholder="Find a place, hut or street" aria-label="Find a place" aria-controls="hits">
+<button aria-label="Search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+</form><ul id="hits"></ul></div>
+
+<section class="card" id="lay" aria-label="Layers">
+<div class="top"><h1>Sahlenbach 1842</h1>
+<button id="more" aria-expanded="false" aria-controls="opts"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg>Layers</button></div>
+<div class="op"><label for="op">Today</label><input id="op" type="range" min="0" max="100" value="80" aria-label="Opacity of the 1842 map"><output id="opv" for="op">80%</output></div>
+<div id="opts" hidden>
+<fieldset><legend>Base map</legend>
+<label class="o" id="liveL" hidden><input type="radio" name="base" id="b-live" value="live">OpenStreetMap standard</label>
+<label class="o"><input type="radio" name="base" id="b-osm" value="osm" checked><span id="osmT">OpenStreetMap</span></label>
+<label class="o"><input type="radio" name="base" id="b-none" value="none">None</label></fieldset>
+<fieldset><legend>On top</legend>
+<label class="o"><input type="checkbox" id="hist" checked>1842 map</label>
+<label class="o"><input type="checkbox" id="clip">Cut 1842 map to the village boundary</label>
+<label class="o"><input type="checkbox" id="names">Today’s roads and names over it</label>
+<label class="o"><input type="checkbox" id="ku">Today’s cadastral boundary</label></fieldset>
+<p>36 cards of the 1842 indication sketch, surveyed by Anton Pruschak. The village fits today’s map to roughly 10 metres. The mountain part was drawn less exactly, so it has been stretched to match streams and border stones, and can still be tens of metres off.</p>
+</div></section>
+
+<div id="ctl">
+<button id="compass" aria-label="Compass. Press to face north, drag to rotate the map" title="Drag to rotate, click for north"><svg width="58" height="58" viewBox="-30 -30 60 60"><g id="ticks" stroke="currentColor"></g><path d="M0-19 5.5 0h-11z" fill="#c02942"/><path d="M0 19 5.5 0h-11z" fill="#8b9690"/><circle r="2" fill="#fff"/><text y="-20.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="currentColor">N</text></svg></button>
+<button id="loc" aria-label="Show my location" title="Show my location"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+<div id="zoom"><button id="zin" aria-label="Zoom in"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><button id="zout" aria-label="Zoom out"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button></div>
+</div>
+<div class="card" id="msg" role="status" hidden></div>
+<div id="attr">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · 1842: Národní archiv Praha, BYD348 · Boundary: ČÚZK</div>
+
+<script src="lib/ol.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), OX=1712094, OY=6564883, EXT=[1712094,6564883,1738810,6589515];
+const KEY='rokytno1842', saved=(()=>{try{return JSON.parse(localStorage[KEY])||{}}catch{return{}}})();
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches, ms=still?0:300;
+const {Style,Fill,Stroke,Text,Circle}=ol.style;
+
+// ---------- modern map, drawn from OpenStreetMap data ----------
+const FONT='"Libre Franklin",system-ui,sans-serif';
+const fills={town:'#ebe6df',farm:'#f3efdc',grass:'#dfeecb',heath:'#dfe3b8',wood:'#b9d8a8',scrub:'#cbdfb0',wetland:'#cfe4d6',rock:'#dcdad5',park:'#cdeac4',piste:'#eef6fb',water:'#a5cfe6'};
+const areaStyle=Object.fromEntries(Object.entries(fills).map(([k,c])=>[k,new Style({fill:new Fill({color:c})})]));
+const bld=new Style({fill:new Fill({color:'#cfc3b8'}),stroke:new Stroke({color:'#a99a8d',width:1})});
+// kind: [colour, casing, ground width in metres, min px, hidden above this resolution, dash]
+const lines={r1:['#fbd38a','#c98f3a',9,3,1e9],r2:['#fff2b0','#c2ab58',8,2.6,1e9],r3:['#ffffff','#b9b4ac',6,1.6,16],r4:['#ffffff','#c6c1b9',4,1,7],
+ tr:['#a77b46',0,2.5,1.2,14,[8,4]],pa:['#b5523b',0,1.2,1.1,10,[4,4]],ww:['#7fb6d6',0,7,2,1e9],ws:['#7fb6d6',0,2,1,16],lift:['#555',0,1,1.4,20],state:['#8a4f9e',0,3,2.5,1e9,[14,5,3,5]]};
+const order=['state','ws','ww','pa','tr','r4','r3','r2','r1','lift'];
+const cache={};
+function lineStyle(f,res){
+  const k=f.get('k'),d=lines[k]; if(res>d[4])return;
+  const w=Math.round(Math.max(d[3],Math.min(26,d[2]/res/.6327*.7))*2)/2, id=k+w, z=order.indexOf(k);
+  return cache[id]||=[d[1]&&new Style({zIndex:z,stroke:new Stroke({color:d[1],width:w+2})}),new Style({zIndex:z+20,stroke:new Stroke({color:d[0],width:w,lineDash:d[5],lineCap:d[5]?'butt':'round'})})].filter(Boolean);
+}
+const txt=(font,color,o={})=>new Text({font:font+' '+FONT,fill:new Fill({color}),stroke:new Stroke({color:'#fffd',width:3.5}),...o});
+const dot=(c,r=3.5)=>new Circle({radius:r,fill:new Fill({color:c}),stroke:new Stroke({color:'#fff',width:1.5})});
+const pts={town:['600 18px','#222',0,1e9,90],vil:['600 16px','#222',0,40,80],ham:['600 14px','#3d3d3d',0,14,60],peak:['600 13px','#6b4423','#8a5a30',20,70],hut:['600 13px','#8f2436','#c02942',14,65],nat:['400 13px','#2c6d92','#2c6d92',5,20],poi:['400 13px','#5b4a7a','#7a65a3',3,10]};
+function labelStyle(f,res){
+  const k=f.get('k'),n=f.get('n');
+  if(k==='pt'){const d=pts[f.get('c')];if(res>d[3])return;
+    return new Style({zIndex:d[4],image:d[2]?dot(d[2]):undefined,text:txt(d[0],d[1],{text:n,offsetY:d[2]?-15-(n.includes('\n')?6:0):0})})}
+  if(k==='bld')return res<.8?new Style({text:txt('400 13px','#6d5f53',{text:n})}):undefined;
+  const w=k[0]==='w';
+  if(res>(k==='r1'||k==='r2'?8:w?6:k==='r4'||k==='tr'?2.2:4))return;
+  return new Style({zIndex:5,text:txt((w?'italic ':'')+'400 13px',w?'#2c6d92':k==='pa'?'#8a3d2b':'#444',{text:n,placement:'line',repeat:500,maxAngle:.7})});
+}
+const src=()=>new ol.source.Vector({attributions:[]});
+const S={area:src(),line:src(),bld:src(),lab:src(),ku:src(),clip:src()};
+const vec=(source,style,o)=>new ol.layer.Vector({source,style,updateWhileInteracting:false,updateWhileAnimating:false,...o});
+const base=new ol.layer.Group({layers:[
+  vec(S.area,f=>areaStyle[f.get('k')],{background:'#eef0e0'}),
+  vec(S.bld,bld,{maxResolution:6}),
+  vec(S.line,lineStyle),
+  vec(S.lab,labelStyle,{declutter:true,renderOrder:(a,b)=>0})]});
+const live=new ol.layer.Tile({visible:false,source:new ol.source.OSM({attributions:[]})});
+const over=new ol.layer.Group({visible:false,layers:[vec(S.line,lineStyle,{opacity:.75}),vec(S.lab,labelStyle,{declutter:'over'})]});
+const kuL=vec(S.ku,[new Style({stroke:new Stroke({color:'#fff',width:5})}),new Style({stroke:new Stroke({color:'#1f5fbf',width:2.5})})],{visible:false});
+
+// ---------- 1842 sheets ----------
+const hist=new ol.layer.Tile({className:'hist',opacity:.8,preload:1});
+const clipFill=new Style({fill:new Fill({color:'#000'})});
+hist.on('postrender',e=>{
+  if(!$('clip').checked)return;
+  const f=S.clip.getFeatures()[0]; if(!f)return;
+  const c=e.context; c.save(); c.globalCompositeOperation='destination-in';
+  ol.render.getVectorContext(e).drawFeature(f,clipFill); c.restore();
+});
+
+// ---------- map ----------
+const HOME=[1722700,6572200,1729400,6584500];
+const view=new ol.View({center:ol.extent.getCenter(HOME),zoom:13,minZoom:11.5,maxZoom:21,extent:EXT,constrainOnlyCenter:true,smoothExtentConstraint:true,constrainRotation:false});
+const rightDrag=e=>{const o=e.originalEvent;return o.pointerType!=='touch'&&(o.button===2||o.buttons===2||(o.altKey&&o.shiftKey)||(o.ctrlKey&&!o.metaKey))};
+const map=new ol.Map({target:'map',view,controls:[new ol.control.ScaleLine({minWidth:80})],
+  layers:[base,live,hist,over,kuL],
+  interactions:ol.interaction.defaults.defaults({altShiftDragRotate:false}).extend([new ol.interaction.DragRotate({condition:rightDrag})])});
+$('map').addEventListener('contextmenu',e=>e.preventDefault());
+const pad=()=>innerWidth>700?[24,90,40,350]:[76,20,170,20];
+const home=()=>view.fit(HOME,{padding:pad()});
+if(saved.v){view.setCenter(saved.v.c);view.setZoom(saved.v.z);view.setRotation(saved.v.r)}else home();
+
+// ---------- controls ----------
+let msgT;
+const say=(t,s=7000)=>{$('msg').textContent=t;$('msg').hidden=false;clearTimeout(msgT);msgT=setTimeout(()=>$('msg').hidden=true,s)};
+const zoom=d=>{view.cancelAnimations();view.animate({zoom:Math.round((view.getZoom()+d)*2)/2,duration:ms})};
+$('zin').onclick=()=>zoom(1);$('zout').onclick=()=>zoom(-1);
+
+$('ticks').innerHTML=Array.from({length:24},(_,i)=>i%6||i?`<path d="M0-28V${i%6?-26:-23}" stroke-width="${i%6?.8:1.6}" transform="rotate(${i*15})"/>`:'').join('');
+const needle=$('compass').firstElementChild;
+const turn=()=>needle.style.transform=`rotate(${view.getRotation()}rad)`;
+view.on('change:rotation',turn);turn();
+{ // drag the compass to rotate, press to face north
+  const c=$('compass');let a0=null,r0,moved;
+  const ang=e=>{const b=c.getBoundingClientRect();return Math.atan2(e.clientY-b.top-b.height/2,e.clientX-b.left-b.width/2)};
+  c.onpointerdown=e=>{a0=ang(e);r0=view.getRotation();moved=false;c.setPointerCapture(e.pointerId)};
+  c.onpointermove=e=>{if(a0===null)return;const a=ang(e);let d=Math.atan2(Math.sin(a-a0),Math.cos(a-a0));if(Math.abs(d)>.08)moved=true;if(moved){view.setRotation(r0+d);r0+=d;a0=a}};
+  c.onpointerup=c.onpointercancel=()=>a0=null;
+  c.onclick=()=>{if(moved){moved=false;return}const r=view.getRotation();view.animate({rotation:Math.round(r/(2*Math.PI))*2*Math.PI,duration:ms})};
+}
+
+// my location
+const me=src(), meL=vec(me,null,{zIndex:50});map.addLayer(meL);
+let watch=null,follow=false;
+const stop=()=>{navigator.geolocation.clearWatch(watch);watch=null;me.clear();$('loc').className=''};
+const noLoc=e=>{if(watch!==null)stop();$('loc').className='';
+  say(e?.code===3||e?.code===2?'Your position could not be found just now. Try again outdoors or with Wi-Fi on.':self!==top?'Location is blocked while the map runs inside Claude. It works in the website version of this map.':'Location is blocked. Allow it for this site in your browser settings, then press the button again.')};
+$('loc').onclick=()=>{
+  if(!navigator.geolocation)return noLoc();
+  if(watch!==null){if(!me.getFeatures().length||!follow){follow=true;const p=me.getFeatures()[1]?.getGeometry().getCoordinates();if(p)view.animate({center:p,duration:ms});return}return stop()}
+  follow=true;$('loc').className='wait';let first=true;
+  try{watch=navigator.geolocation.watchPosition(p=>{
+    const c=ol.proj.fromLonLat([p.coords.longitude,p.coords.latitude]);
+    $('loc').className='on';me.clear();
+    const ring=new ol.Feature(ol.geom.Polygon.circular([p.coords.longitude,p.coords.latitude],p.coords.accuracy,64).transform('EPSG:4326','EPSG:3857'));
+    ring.setStyle(new Style({fill:new Fill({color:'#1a73e826'}),stroke:new Stroke({color:'#1a73e880'})}));
+    const f=new ol.Feature(new ol.geom.Point(c));f.setStyle(new Style({image:new Circle({radius:8,fill:new Fill({color:'#1a73e8'}),stroke:new Stroke({color:'#fff',width:3})})}));
+    me.addFeatures([ring,f]);
+    if(!ol.extent.containsCoordinate(EXT,c)){if(first)say(`You are ${Math.round(ol.sphere.getDistance([15.5,50.76],[p.coords.longitude,p.coords.latitude])/1000)} km from Rokytno, outside this map.`);first=false;return}
+    if(follow)view.animate({center:c,zoom:first?Math.max(view.getZoom(),17):view.getZoom(),duration:ms});first=false;
+  },noLoc,{enableHighAccuracy:true,timeout:20000,maximumAge:5000})}catch(e){noLoc()}
+};
+map.on('pointerdrag',()=>{follow=false}); // returning false here would cancel the drag
+
+// layers
+const boxes=['hist','clip','names','ku'];
+let baseSel=saved.base||null,liveOK=false;
+const keep=()=>{try{localStorage[KEY]=JSON.stringify({v:{c:view.getCenter(),z:view.getZoom(),r:view.getRotation()},base:baseSel,op:$('op').value,open:!$('opts').hidden,...Object.fromEntries(boxes.map(b=>[b,$(b).checked]))})}catch{}};
+const apply=()=>{
+  const b=baseSel==='live'&&!liveOK?'osm':baseSel||(liveOK?'live':'osm');
+  $('b-'+b).checked=true;base.setVisible(b==='osm');live.setVisible(b==='live');
+  const on=$('hist').checked;hist.setVisible(on);hist.setOpacity($('op').value/100);$('opv').value=on?$('op').value+'%':'Off';
+  $('clip').disabled=!on;over.setVisible($('names').checked);kuL.setVisible($('ku').checked);map.render();
+};
+if('op' in saved)$('op').value=saved.op;
+for(const b of boxes){if(b in saved)$(b).checked=saved[b];$(b).onchange=()=>{apply();if(b==='clip')hist.changed();keep()}}
+$('op').oninput=()=>{$('hist').checked=true;apply()};$('op').onchange=keep;
+document.querySelectorAll('[name=base]').forEach(r=>r.onchange=()=>{baseSel=r.value;apply();keep()});
+const open=o=>{$('opts').hidden=!o;$('more').setAttribute('aria-expanded',o)};
+$('more').onclick=()=>{open($('opts').hidden);keep()};
+if(saved.open)open(true);
+map.on('moveend',keep);apply();
+// the live OpenStreetMap server is offered only where the page may reach it
+const probe=new Image();probe.onload=()=>{liveOK=true;$('liveL').hidden=false;$('osmT').textContent='OpenStreetMap, saved copy';apply()};probe.src='https://tile.openstreetmap.org/12/2224/1376.png';
+
+// ---------- search ----------
+let names=[];
+const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const mark=src();map.addLayer(vec(mark,new Style({image:new Circle({radius:11,stroke:new Stroke({color:'#c02942',width:4}),fill:new Fill({color:'#fff6'})})}),{zIndex:40}));
+const rank={Place:0,'1842 name':0,Peak:1,'Mountain hut':1,Street:3,Building:3};
+const find=()=>{
+  const q=plain($('q').value.trim()),ul=$('hits');ul.replaceChildren();mark.clear();if(!q)return[];
+  const r=names.map(n=>({n,i:n.p.indexOf(q)})).filter(h=>h.i>=0).sort((a,b)=>(a.i>0)-(b.i>0)||(rank[a.n.t]??2)-(rank[b.n.t]??2)||a.n.n.length-b.n.n.length);
+  const seen=new Set(),out=[];
+  for(const {n} of r){const k=n.n+n.t;if(n.t==='Street'||n.t==='Stream'){if(seen.has(k))continue;seen.add(k)}out.push(n);if(out.length===8)break}
+  ul.replaceChildren(...(out.length?out.map(n=>{const li=document.createElement('li'),b=document.createElement('button'),s=document.createElement('span');b.type='button';b.textContent=n.n;s.textContent=n.t;b.append(s);b.onclick=()=>go(n);li.append(b);return li}):[Object.assign(document.createElement('li'),{className:'none',textContent:'Nothing on this map has that name.'})]));
+  return out;
+};
+const go=n=>{$('q').value=n.n;$('hits').replaceChildren();$('q').blur();follow=false;mark.clear();mark.addFeature(new ol.Feature(new ol.geom.Point([n.x,n.y])));view.animate({center:[n.x,n.y],zoom:Math.max(view.getZoom(),n.t==='Place'||n.t==='1842 name'?16:17),duration:ms*2})};
+$('q').oninput=find;
+document.querySelector('#find form').onsubmit=e=>{e.preventDefault();const r=find();if(r[0])go(r[0])};
+$('q').onkeydown=e=>{if(e.key==='Escape')$('hits').replaceChildren();if(e.key==='ArrowDown'){e.preventDefault();$('hits').querySelector('button')?.focus()}};
+$('hits').onkeydown=e=>{const li=e.target.closest('li');if(e.key==='ArrowDown'){e.preventDefault();li.nextSibling?.firstChild.focus()}if(e.key==='ArrowUp'){e.preventDefault();(li.previousSibling?.firstChild||$('q')).focus()}};
+
+// ---------- data ----------
+const bar=p=>{$('load').style.width=p*100+'%';if(p>=1)setTimeout(()=>$('load').hidden=true,400)};
+const get=async(u,size)=>{
+  const r=await fetch(u);if(!r.ok)throw Error(u);if(!size)return r.json();
+  const rd=r.body.getReader(),b=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;b.push(value);n+=value.length;bar(Math.min(.95,n/size))}
+  return JSON.parse(await new Blob(b).text());
+};
+const dec=a=>{const o=[];let x=0,y=0;for(let i=0;i<a.length;i+=2){x+=a[i];y+=a[i+1];o.push([OX+x/2,OY+y/2])}return o};
+get('data/tiles.json').then(t=>{
+  const lv=Object.keys(t.levels).map(Number).sort((a,b)=>b-a),has=lv.map(l=>new Set(t.levels[l]));
+  hist.setSource(new ol.source.TileImage({projection:'EPSG:3857',attributions:[],transition:still?0:200,
+    tileGrid:new ol.tilegrid.TileGrid({origin:t.origin,resolutions:lv.map(l=>t.res0*2**l),tileSize:t.tile}),
+    tileUrlFunction:([z,x,y])=>has[z]?.has(x+'_'+y)?`tiles/${lv[z]}/${x}_${y}.webp`:undefined}));
+}).catch(()=>say('The 1842 map did not load. Reload the page to try again.',2e4));
+get('data/names.json').then(n=>{names=n.map(x=>({...x,p:plain(x.n)}));if($('q').value)find()}).catch(()=>{});
+get('data/osm.json',2292772).then(rows=>{
+  const o={area:[],line:[],bld:[],lab:[],ku:[],clip:[]};
+  for(const r of rows){
+    const g=r.p?new ol.geom.Polygon(r.p.map(dec)):r.k==='pt'?new ol.geom.Point(dec(r.l)[0]):new ol.geom.LineString(dec(r.l));
+    const f=new ol.Feature(g);f.set('k',r.k,true);if(r.n)f.set('n',r.n,true);if(r.c)f.set('c',r.c,true);
+    if(r.k==='pt'){o.lab.push(f);continue}
+    o[r.k==='ku'||r.k==='clip'||r.k==='bld'?r.k:r.p?'area':'line'].push(f);
+    if(r.n){const l=f.clone();if(r.k==='bld')l.setGeometry(g.getInteriorPoint());o.lab.push(l)}
+  }
+  for(const k in o)S[k].addFeatures(o[k]);bar(1);
+}).catch(()=>{bar(1);say('The modern map did not load. Reload the page to try again.',2e4)});
+if(location.hostname==='localhost')Object.assign(self,{map,view});
+}
+</script></body></html>
